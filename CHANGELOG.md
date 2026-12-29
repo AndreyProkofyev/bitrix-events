@@ -1,5 +1,9 @@
 # История изменений
 
+## 0.1.2 — 2026-12-29
+
+- В README, в разделе «Манифест», рецепт `post-autoload-dump` заменён на именованные Composer-скрипты `events-compile` и `events-check`: манифест пересобирается после `install`, `update` и `dump-autoload`, а `--check` остаётся проверкой для CI. Код библиотеки не менялся.
+
 ## 0.1.1 — 2026-12-29
 
 - Исправлен `LoggerSafetyTest`: тест сам задаёт `zend.exception_string_param_max_len`, поэтому проходит и с `php.ini-production`, где эта настройка равна 0. Код библиотеки не менялся.

@@ -243,16 +243,20 @@ ServiceLocator::getInstance()->get(id: EventRegistrar::class)->register();
 
 ### Манифест
 
-При сборке релиза запустите `vendor/bin/bitrix-events compile --src=local/classes --out=local/var/cache/events.php` либо вызовите ту же команду из `post-autoload-dump` корневого Composer-проекта. `--src` можно повторять. Исключите `/local/var/cache/` из Git.
+При сборке релиза запустите `vendor/bin/bitrix-events compile --src=local/classes --out=local/var/cache/events.php`. `--src` можно повторять. Чтобы манифест пересобирался сам, опишите команды в `scripts` корневого `composer.json`:
 
 ```json
 {
     "autoload": {"psr-4": {"Shop\\": "local/classes/"}},
     "scripts": {
-        "post-autoload-dump": "bitrix-events compile --src=local/classes --out=local/var/cache/events.php"
+        "events-compile": "@php vendor/bin/bitrix-events compile --src=local/classes --out=local/var/cache/events.php",
+        "events-check": "@php vendor/bin/bitrix-events compile --src=local/classes --out=local/var/cache/events.php --check",
+        "post-autoload-dump": ["@events-compile"]
     }
 }
 ```
+
+`post-autoload-dump` срабатывает после `composer install`, `composer update` и `composer dump-autoload`, поэтому манифест пересобирается на деплое и при каждой перегенерации автозагрузки. `composer events-check` завершается с ненулевым кодом, если манифест отсутствует или устарел: запускайте его в CI. Каталог манифеста должен быть доступен процессу сборки на запись, закрыт от веба (`location ^~ /local/var/ { deny all; }`) и исключён из Git. Если Composer расположен в `local/`, пути в скриптах задаются относительно `local/`: `--src=classes` и `--out=var/cache/events.php`.
 
 В CI передайте полученный файл вместе с теми же исходниками и выполните команду с `--check`. Файл не перезаписывается. Проверка чистого checkout без артефакта вернёт `1`. Повторная генерация прямо перед проверкой старого файла скроет рассинхронизацию.
 
