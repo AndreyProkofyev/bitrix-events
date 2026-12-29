@@ -1,0 +1,122 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+use Proand\Bitrix\Events\ManifestCompiler;
+
+$autoloadCandidates = [
+    # Provided by the Composer bin proxy since Composer 2.2.
+    $GLOBALS['_composer_autoload_path'] ?? null,
+    # Direct start inside vendor/<vendor>/<package>/bin.
+    __DIR__ . '/../../../autoload.php',
+    # Direct start in a checkout of this package.
+    __DIR__ . '/../vendor/autoload.php',
+];
+
+$autoloadLoaded = false;
+foreach ($autoloadCandidates as $candidate) {
+    if (is_string($candidate) && is_file($candidate)) {
+        require_once $candidate;
+        $autoloadLoaded = true;
+        break;
+    }
+}
+
+if (!$autoloadLoaded) {
+    fwrite(STDERR, "Composer autoloader not found. Run: composer install\n");
+    exit(1);
+}
+
+$usage = <<<'TXT'
+Usage:
+  bitrix-events compile --src=<dir> [--src=<dir> ...] --out=<file> [--check]
+
+Options:
+  --src=<dir>   Directory with PHP listener classes (repeatable)
+  --out=<file>  Path to generated PHP manifest file (.php)
+  --check       Verify existing manifest is up to date without writing (for CI)
+  -h, --help    Show this help
+
+TXT;
+
+$args = array_slice($argv, 1);
+if ($args === [] || in_array('-h', $args, true) || in_array('--help', $args, true)) {
+    fwrite(STDOUT, $usage);
+    exit(0);
+}
+
+$command = array_shift($args);
+if ($command !== 'compile') {
+    fwrite(STDERR, sprintf("Unknown command: %s\n\n%s", $command, $usage));
+    exit(2);
+}
+
+$sourceDirs = [];
+$outputPath = '';
+$checkOnly = false;
+
+foreach ($args as $arg) {
+    if (str_starts_with($arg, '--src=')) {
+        $dir = substr($arg, 6);
+        if ($dir === '') {
+            fwrite(STDERR, "--src must not be empty.\n\n" . $usage);
+            exit(2);
+        }
+        $sourceDirs[] = $dir;
+        continue;
+    }
+
+    if (str_starts_with($arg, '--out=')) {
+        $outputPath = substr($arg, 6);
+        continue;
+    }
+
+    if ($arg === '--check') {
+        $checkOnly = true;
+        continue;
+    }
+
+    fwrite(STDERR, sprintf("Unknown option: %s\n\n%s", $arg, $usage));
+    exit(2);
+}
+
+if ($sourceDirs === [] || $outputPath === '') {
+    fwrite(STDERR, "Both --src and --out options are required.\n\n" . $usage);
+    exit(2);
+}
+
+$compiler = new ManifestCompiler();
+
+try {
+    if ($checkOnly) {
+        if ($compiler->isUpToDate(sourceDirs: $sourceDirs, manifestPath: $outputPath)) {
+            fwrite(STDOUT, sprintf("OK: manifest %s is up to date.\n", $outputPath));
+            exit(0);
+        }
+
+        $rebuild = ['bitrix-events', 'compile'];
+        foreach ($sourceDirs as $sourceDir) {
+            $rebuild[] = '--src=' . $sourceDir;
+        }
+        $rebuild[] = '--out=' . $outputPath;
+        $rebuild = array_map(
+            static fn (string $part): string => preg_match('/\\A[\\w.=\\/-]+\\z/', $part) === 1 ? $part : escapeshellarg($part),
+            $rebuild,
+        );
+
+        fwrite(STDERR, sprintf(
+            "Manifest %s is missing or out of date. Run: %s\n",
+            $outputPath,
+            implode(' ', $rebuild),
+        ));
+        exit(1);
+    }
+
+    $entries = $compiler->compileToFile(sourceDirs: $sourceDirs, outputPath: $outputPath);
+    fwrite(STDOUT, sprintf("Compiled %d listener(s) to %s\n", count($entries), $outputPath));
+    exit(0);
+} catch (Throwable $error) {
+    fwrite(STDERR, sprintf("Error: %s\n", $error->getMessage()));
+    exit(1);
+}

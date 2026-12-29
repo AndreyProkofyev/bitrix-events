@@ -1,0 +1,13 @@
+parameters:
+    level: 6
+    phpVersion: 80300
+    treatPhpDocTypesAsCertain: false
+    paths:
+        - src
+        - examples
+        - bin/bitrix-events
+    excludePaths:
+        analyseAndScan:
+            - examples/storefront/support/bitrix.php
+    scanFiles:
+        - examples/storefront/support/bitrix.php

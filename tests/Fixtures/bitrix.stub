@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Bitrix\Main;
+
+class EventManager
+{
+    public static function getInstance(): self
+    {
+        return new self();
+    }
+
+    public function addEventHandler(
+        string $fromModuleId,
+        string $eventType,
+        callable $callback,
+        mixed $includeFile = false,
+        int $sort = 100,
+    ): int {
+        return 0;
+    }
+
+    public function addEventHandlerCompatible(
+        string $fromModuleId,
+        string $eventType,
+        callable $callback,
+        mixed $includeFile = false,
+        int $sort = 100,
+    ): int {
+        return 0;
+    }
+
+    public function removeEventHandler(string $fromModuleId, string $eventType, int $iEventHandlerKey): bool
+    {
+        return true;
+    }
+}

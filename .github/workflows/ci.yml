@@ -1,0 +1,56 @@
+name: Bitrix Events
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['8.3', '8.4']
+        deps: ['lowest', 'latest']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: composer:v2
+          coverage: none
+      - run: composer validate --strict
+      - if: matrix.deps == 'latest'
+        env:
+          COMPOSER_NO_SECURITY_BLOCKING: '1'
+        run: composer update --no-interaction --prefer-dist --no-audit
+      # No security blocking: an advisory on the lowest allowed version must fail composer audit
+      - if: matrix.deps == 'lowest'
+        env:
+          COMPOSER_NO_SECURITY_BLOCKING: '1'
+        run: composer update --no-interaction --prefer-dist --prefer-lowest --prefer-stable --no-audit
+      - run: composer check-platform-reqs
+      - run: composer dump-autoload --optimize --strict-psr
+      - run: composer audit
+      - run: find src tests examples -type f \( -name '*.php' -o -name '*.stub' \) -print0 | xargs -0 -n1 php -l && php -l bin/bitrix-events
+      - name: Forbidden constructs in src
+        run: php .github/scripts/check-forbidden.php
+      - run: composer test
+      - run: composer analyse
+      - run: composer rector:check
+      - run: composer install --no-dev --no-interaction
+      - run: php examples/storefront/run.php
+      - run: php bin/bitrix-events compile --src=examples/storefront/local/classes --out=examples/storefront/local/var/cache/events.php --check
+
+  psr-log:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        psr-log: ['1.1.*', '2.0.*', '3.0.*']
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          tools: composer:v2
+          coverage: none
+      - run: composer update --no-interaction --prefer-dist --with 'psr/log:${{ matrix.psr-log }}'
+      - run: composer test
