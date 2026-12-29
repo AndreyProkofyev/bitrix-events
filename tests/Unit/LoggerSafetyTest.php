@@ -23,17 +23,23 @@ require_once __DIR__ . '/../Fixtures/BitrixEventManager.php';
 final class LoggerSafetyTest extends TestCase
 {
     private string|false $ignoreArgs;
+    private string|false $stringParamMaxLen;
 
     protected function setUp(): void
     {
         EventManager::reset();
         $this->ignoreArgs = ini_set('zend.exception_ignore_args', '0');
+        $this->stringParamMaxLen = ini_get('zend.exception_string_param_max_len');
+        ini_set('zend.exception_string_param_max_len', '15');
     }
 
     protected function tearDown(): void
     {
         if ($this->ignoreArgs !== false) {
             ini_set('zend.exception_ignore_args', $this->ignoreArgs);
+        }
+        if ($this->stringParamMaxLen !== false) {
+            ini_set('zend.exception_string_param_max_len', $this->stringParamMaxLen);
         }
     }
 
